@@ -2,7 +2,7 @@
 
 Take photos of a secondhand item and share them from your iPhone. SecondLife identifies the item, prices it from live ebay.co.uk listings, publishes it on eBay, saves a Vinted draft, and answers buyers within your rules.
 
-This is a fresh build next to [SecondLife](https://github.com/Bl4ckd09/SecondLife), which stays Vinted only. eBay has official seller APIs, so here the agents publish and negotiate on their own. Vinted has no seller API and its terms forbid automation, so Vinted gets drafts and suggested replies only.
+This is a fresh build next to the original SecondLife, which stays Vinted only. eBay has official seller APIs, so here the agents publish and negotiate on their own. Vinted has no seller API and its terms forbid automation, so Vinted gets drafts and suggested replies only.
 
 ## How it works
 
