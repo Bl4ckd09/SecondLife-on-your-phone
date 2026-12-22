@@ -8,7 +8,6 @@ export const AGENT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const RUNS = join(AGENT_DIR, "runs");
 const BASE = "https://api.anthropic.com/v1";
 const CMA_BETA = "managed-agents-2026-04-01";
-export const MEM_BETA = "agent-memory-2026-07-22";
 
 function readKV(file: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -23,15 +22,19 @@ function readKV(file: string): Record<string, string> {
 
 // Later IDS.env lines win, so a bumped SELLER_VERSION overrides the first one. Shell env wins for local settings.
 const fromProcess = Object.fromEntries(
-  ["INTAKE_SECRET", "NTFY_TOPIC", "WORKSPACE", "EBAY_ENV", "VINTED_DISABLED", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"].filter((key) => process.env[key]).map((key) => [key, process.env[key]!]),
+  ["INTAKE_SECRET", "NTFY_TOPIC", "WORKSPACE", "EBAY_ENV", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"].filter((key) => process.env[key]).map((key) => [key, process.env[key]!]),
 );
 export const env: Record<string, string> = { ...readKV(join(AGENT_DIR, ".env")), ...readKV(join(AGENT_DIR, "IDS.env")), ...fromProcess };
-export const KEY = process.env.ANTHROPIC_API_KEY || env.ANTHROPIC_API_KEY;
-if (!KEY) throw new Error("ANTHROPIC_API_KEY missing in agent/.env");
 export const CONSOLE = `https://platform.claude.com/workspaces/${env.WORKSPACE || "default"}`;
 
+function requireKey(): string {
+  const key = process.env.ANTHROPIC_API_KEY || env.ANTHROPIC_API_KEY;
+  if (!key) throw new Error("ANTHROPIC_API_KEY missing in agent/.env");
+  return key;
+}
+
 function headers(beta: string) {
-  return { "x-api-key": KEY, "anthropic-version": "2023-06-01", "anthropic-beta": beta, "content-type": "application/json" };
+  return { "x-api-key": requireKey(), "anthropic-version": "2023-06-01", "anthropic-beta": beta, "content-type": "application/json" };
 }
 
 export async function apiRaw(method: string, path: string, body?: unknown, beta = CMA_BETA): Promise<Response> {
@@ -79,10 +82,11 @@ export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // Upload one local file to the Files API. Falls back to the files beta header once, like launch.sh.
 export async function uploadFile(path: string): Promise<string> {
+  const key = requireKey();
   for (const beta of [undefined, "files-api-2025-04-14"]) {
     const form = new FormData();
     form.append("file", new Blob([readFileSync(path)]), basename(path));
-    const h: Record<string, string> = { "x-api-key": KEY, "anthropic-version": "2023-06-01" };
+    const h: Record<string, string> = { "x-api-key": key, "anthropic-version": "2023-06-01" };
     if (beta) h["anthropic-beta"] = beta;
     const res = await fetch(`${BASE}/files`, { method: "POST", headers: h, body: form });
     if (res.ok) return (await res.json()).id;
@@ -92,6 +96,7 @@ export async function uploadFile(path: string): Promise<string> {
 }
 
 export async function deleteFile(id: string) {
+  requireKey();
   await apiRaw("DELETE", `/files/${id}`).catch(() => undefined); // best effort cleanup
 }
 

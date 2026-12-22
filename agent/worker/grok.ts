@@ -5,7 +5,7 @@ import { acceptLineGbp, floorGbp } from "./policy.ts";
 import { delivered, runResearchTool, runSellerTool } from "./tools.ts";
 
 type JsonObject = Record<string, unknown>;
-type GrokRow = JsonObject & { id: string; photo_paths?: unknown; dossier?: unknown; ebay?: unknown; vinted?: unknown; result?: unknown };
+type GrokRow = JsonObject & { id: string; photo_paths?: unknown; dossier?: unknown; ebay?: unknown; result?: unknown };
 
 const record = (value: unknown): JsonObject => value !== null && typeof value === "object" && !Array.isArray(value) ? value as JsonObject : {};
 const array = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
@@ -29,35 +29,30 @@ async function supabase(path: string, init: RequestInit = {}): Promise<unknown> 
   return body ? JSON.parse(body) : null;
 }
 
-type StatusColumn = "ebay_status" | "vinted_status";
-
-async function patchRow(id: string, body: JsonObject, expected?: [StatusColumn, string]): Promise<GrokRow[]> {
-  const query = new URLSearchParams({ id: `eq.${id}` });
-  if (expected) query.set(expected[0], `eq.${expected[1]}`);
+async function patchRow(id: string, body: JsonObject, expected: string): Promise<GrokRow[]> {
+  const query = new URLSearchParams({ id: `eq.${id}`, ebay_status: `eq.${expected}` });
   return array(await supabase(`/rest/v1/grok_items?${query}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json", Prefer: expected ? "return=representation" : "return=minimal" },
+    headers: { "Content-Type": "application/json", Prefer: "return=representation" },
     body: JSON.stringify(body),
   })).map((row) => record(row) as GrokRow);
 }
 
-async function itemRows(column: StatusColumn, status: string, limit: number): Promise<GrokRow[]> {
-  const query = new URLSearchParams({ select: "*", [column]: `eq.${status}`, order: "created_at.asc", limit: String(limit) });
+async function readyItems(): Promise<GrokRow[]> {
+  const query = new URLSearchParams({ select: "*", ebay_status: "eq.ready", order: "created_at.asc", limit: "2" });
   return array(await supabase(`/rest/v1/grok_items?${query}`)).map((row) => record(row) as GrokRow);
 }
 
 export async function dashboardGrokData() {
-  const [items, inbox, inboxStatuses, vintedStatuses] = await Promise.all([
-    supabase(`/rest/v1/grok_items?${new URLSearchParams({ select: "id,status,ebay_status,vinted_status,dossier,ebay,vinted,result,bot_notes,created_at", order: "created_at.desc", limit: "50" })}`),
+  const [items, inbox, inboxStatuses] = await Promise.all([
+    supabase(`/rest/v1/grok_items?${new URLSearchParams({ select: "id,status,ebay_status,dossier,ebay,result,bot_notes,created_at", order: "created_at.desc", limit: "50" })}`),
     supabase(`/rest/v1/grok_inbox?${new URLSearchParams({ select: "id,kind,buyer,text,amount_gbp,status,response,created_at", order: "created_at.desc", limit: "5" })}`),
     supabase(`/rest/v1/grok_inbox?${new URLSearchParams({ select: "status" })}`),
-    supabase(`/rest/v1/grok_vinted_messages?${new URLSearchParams({ select: "status" })}`),
   ]);
   return {
     items: array(items).map((row) => record(row) as GrokRow),
     inbox: array(inbox).map(record),
     inboxStatuses: array(inboxStatuses).map(record),
-    vintedStatuses: array(vintedStatuses).map(record),
   };
 }
 
@@ -123,7 +118,7 @@ function saveLocalState(path: string, state: JsonObject) {
   renameSync(temporary, path);
 }
 
-function ensureLocalState(row: GrokRow, item: string, photos: string[], values: JsonObject = {}) {
+function ensureLocalState(row: GrokRow, item: string, photos: string[]) {
   const dir = join(RUNS, "intake", item);
   mkdirSync(dir, { recursive: true });
   for (const photo of photos) {
@@ -143,7 +138,6 @@ function ensureLocalState(row: GrokRow, item: string, photos: string[], values: 
     grokRowId: row.id,
     facts: { size: text(row.size, 200), condition: text(row.condition, 200), flaws: text(row.flaws, 200) },
     photos,
-    ...values,
   });
 }
 
@@ -153,10 +147,10 @@ function updateLocalState(item: string, values: JsonObject) {
   saveLocalState(path, { ...state, ...values });
 }
 
-const resultWith = (row: GrokRow, channel: "ebay" | "vinted", value: unknown) => ({ ...record(row.result), [channel]: value });
+const resultWith = (row: GrokRow, ebay: unknown) => ({ ...record(row.result), ebay });
 
 async function processEbayRow(row: GrokRow) {
-  const claimed = await patchRow(row.id, { ebay_status: "publishing" }, ["ebay_status", "ready"]);
+  const claimed = await patchRow(row.id, { ebay_status: "publishing" }, "ready");
   if (!claimed.length) return;
   row = claimed[0];
 
@@ -169,7 +163,7 @@ async function processEbayRow(row: GrokRow) {
   if (dossier.own_photos !== true) {
     const error = "eBay skipped: dossier.own_photos is false";
     updateLocalState(item, { status: "needs_you", error });
-    await patchRow(row.id, { ebay_status: "needs_you", error, result: resultWith(row, "ebay", { error }) }, ["ebay_status", "publishing"]);
+    await patchRow(row.id, { ebay_status: "needs_you", error, result: resultWith(row, { error }) }, "publishing");
     return;
   }
 
@@ -198,7 +192,7 @@ async function processEbayRow(row: GrokRow) {
     const error = `${text(published.error, 80)}: ${text(published.detail, 500)}`;
     const status = published.error === "policy" ? "needs_you" : "failed";
     updateLocalState(item, { status, error });
-    await patchRow(row.id, { ebay_status: status, error, result: resultWith(row, "ebay", { error }) }, ["ebay_status", "publishing"]);
+    await patchRow(row.id, { ebay_status: status, error, result: resultWith(row, { error }) }, "publishing");
     return;
   }
 
@@ -206,79 +200,40 @@ async function processEbayRow(row: GrokRow) {
   const url = text(published.url, 500);
   if (!listingId || !url) throw new Error("publish_listing returned no listing_id or url");
   updateLocalState(item, { status: "live", error: undefined });
-  await patchRow(row.id, { ebay_status: "live", result: resultWith(row, "ebay", { listing_id: listingId, url }) }, ["ebay_status", "publishing"]);
+  await patchRow(row.id, { ebay_status: "live", result: resultWith(row, { listing_id: listingId, url }) }, "publishing");
   await notify(`Grok path: ${text(ebay.title, 80)} live on eBay £${price}`, url);
 }
 
-async function processVintedRow(row: GrokRow) {
-  const claimed = await patchRow(row.id, { vinted_status: "drafting" }, ["vinted_status", "ready"]);
-  if (!claimed.length) return;
-  row = claimed[0];
-  if (env.VINTED_DISABLED === "1") throw new Error("Vinted drafting is disabled");
-  const item = itemName(row);
-  const photos = await downloadPhotos(row);
-  ensureLocalState(row, item, photos, { vinted: { status: "drafting", listing: record(row.vinted) } });
-}
-
-async function syncVintedStatus(row: GrokRow) {
-  const item = itemName(row);
-  const path = localStatePath(item);
-  if (!existsSync(path)) throw new Error(`local state is missing for ${item}`);
-  const local = record(JSON.parse(readFileSync(path, "utf8")));
-  if (local.grokRowId !== row.id) throw new Error(`local state does not match Grok row ${row.id}`);
-  const vinted = record(local.vinted);
-  const localStatus = text(vinted.status, 40);
-  if (localStatus === "drafted") {
-    const updated = await patchRow(row.id, { vinted_status: "drafted" }, ["vinted_status", "drafting"]);
-    if (updated.length) {
-      const listing = record(row.vinted);
-      await notify(`Grok Vinted draft ready: ${text(listing.title, 80)}`, `£${text(listing.price_gbp, 20)} · Open Vinted ▸ Drafts.`);
-    }
-  } else if (localStatus === "failed" || localStatus === "skipped") {
-    const error = text(vinted.error || `Vinted drafting ${localStatus}`, 500);
-    await patchRow(row.id, { vinted_status: "failed", error, result: resultWith(row, "vinted", { error }) }, ["vinted_status", "drafting"]);
-  }
-}
-
-async function failChannel(row: GrokRow, column: StatusColumn, expected: string, error: unknown) {
+async function failEbayRow(row: GrokRow, error: unknown) {
   const message = text(error instanceof Error ? error.message : error, 500);
-  console.error(`grok ${row.id} ${column}: ${message}`);
-  const channel = column === "ebay_status" ? "ebay" : "vinted";
-  await patchRow(row.id, { [column]: "failed", error: message, result: resultWith(row, channel, { error: message }) }, [column, expected]).catch((updateError) => {
+  console.error(`grok ${row.id} ebay_status: ${message}`);
+  await patchRow(row.id, { ebay_status: "failed", error: message, result: resultWith(row, { error: message }) }, "publishing").catch((updateError) => {
     console.error(`grok ${row.id} update failed: ${updateError instanceof Error ? updateError.message : updateError}`);
   });
 }
 
 export async function pollGrokItems() {
-  for (const row of await itemRows("ebay_status", "ready", 2)) {
-    try { await processEbayRow(row); } catch (error) { await failChannel(row, "ebay_status", "publishing", error); }
-  }
-  for (const row of await itemRows("vinted_status", "ready", 2)) {
-    try { await processVintedRow(row); } catch (error) { await failChannel(row, "vinted_status", "drafting", error); }
-  }
-  for (const row of await itemRows("vinted_status", "drafting", 50)) {
-    try { await syncVintedStatus(row); } catch (error) { await failChannel(row, "vinted_status", "drafting", error); }
+  for (const row of await readyItems()) {
+    try { await processEbayRow(row); } catch (error) { await failEbayRow(row, error); }
   }
 }
 
-type BridgeTable = "grok_inbox" | "grok_vinted_messages";
-
-async function insertIgnore(table: BridgeTable, conflict: string, body: JsonObject) {
-  await supabase(`/rest/v1/${table}?${new URLSearchParams({ on_conflict: conflict })}`, {
+async function insertInboxRow(body: JsonObject) {
+  await supabase("/rest/v1/grok_inbox?on_conflict=ebay_ref", {
     method: "POST",
     headers: { "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal" },
     body: JSON.stringify(body),
   });
 }
 
-async function bridgeRows(table: BridgeTable, status: string): Promise<JsonObject[]> {
+async function bridgeRows(status: string): Promise<JsonObject[]> {
   const query = new URLSearchParams({ select: "*", status: `eq.${status}`, order: "created_at.asc", limit: "20" });
-  return array(await supabase(`/rest/v1/${table}?${query}`)).map(record);
+  return array(await supabase(`/rest/v1/grok_inbox?${query}`)).map(record);
 }
 
-async function patchBridge(table: BridgeTable, id: unknown, status: string, body: JsonObject) {
+async function patchBridge(id: unknown, status: string, body: JsonObject) {
   const query = new URLSearchParams({ id: `eq.${text(id, 100)}`, status: `eq.${status}` });
-  await supabase(`/rest/v1/${table}?${query}`, {
+  await supabase(`/rest/v1/grok_inbox?${query}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
     body: JSON.stringify(body),
@@ -303,7 +258,7 @@ async function pullGrokInbox(inbox: JsonObject) {
       const ebayRef = text(kind === "question" ? entry.message_id : entry.offer_id, 120);
       if (!ebayRef) continue;
       delivered.delete(ebayRef);
-      await insertIgnore("grok_inbox", "ebay_ref", {
+      await insertInboxRow({
         kind,
         ebay_ref: ebayRef,
         item_id: grokRowId(item),
@@ -346,21 +301,21 @@ export function grokSellerAction(value: unknown): JsonObject {
 }
 
 async function executeGrokInbox() {
-  for (const row of await bridgeRows("grok_inbox", "answered")) {
+  for (const row of await bridgeRows("answered")) {
     try {
       const result = record(await runSellerTool(grokSellerAction(row)));
       if (result.error) {
         const message = `${text(result.error, 80)}: ${text(result.detail, 500)}`;
         const status = result.error === "policy" ? "needs_you" : "failed";
-        await patchBridge("grok_inbox", row.id, "answered", { status, result: { error: message } });
+        await patchBridge(row.id, "answered", { status, result: { error: message } });
         if (status === "needs_you") await notify("Grok eBay inbox needs you", message);
       } else {
-        await patchBridge("grok_inbox", row.id, "answered", { status: "sent", result });
+        await patchBridge(row.id, "answered", { status: "sent", result });
       }
     } catch (error) {
       const message = text(error instanceof Error ? error.message : error, 500);
       const status = message.startsWith("policy:") ? "needs_you" : "failed";
-      await patchBridge("grok_inbox", row.id, "answered", { status, result: { error: message } });
+      await patchBridge(row.id, "answered", { status, result: { error: message } });
       if (status === "needs_you") await notify("Grok eBay inbox needs you", message);
     }
   }
@@ -371,33 +326,4 @@ export async function syncGrokInbox() {
   if (inbox.error) throw new Error(`${text(inbox.error, 80)}: ${text(inbox.detail, 500)}`);
   await pullGrokInbox(inbox);
   await executeGrokInbox();
-}
-
-export async function syncGrokVintedNotification(notification: {
-  uid: number;
-  buyer: string;
-  listing: string;
-  message: string;
-  offer_gbp?: number;
-}) {
-  await insertIgnore("grok_vinted_messages", "mail_uid", {
-    mail_uid: String(notification.uid),
-    buyer: notification.buyer,
-    listing: notification.listing,
-    message: notification.message,
-    offer_gbp: notification.offer_gbp ?? null,
-  });
-}
-
-export async function pushGrokVintedSuggestions() {
-  for (const row of await bridgeRows("grok_vinted_messages", "suggested")) {
-    const reply = text(record(row.suggestion).suggested_reply, 2000);
-    if (!reply) {
-      console.error(`grok Vinted message ${text(row.id, 100)} has no suggested_reply`);
-      await patchBridge("grok_vinted_messages", row.id, "suggested", { status: "failed" });
-      continue;
-    }
-    await notify(`Grok suggests for ${text(row.buyer, 80)}`, reply);
-    await patchBridge("grok_vinted_messages", row.id, "suggested", { status: "pushed" });
-  }
 }

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 280" role="img" aria-label="One item from sharing to live listings: you share photos, Supabase inserts a new row, Bot 1 researches it, Bots 2 and 3 prepare eBay and Vinted listings in parallel, the Mac publishes eBay and saves a Vinted draft, and you tap Upload in the Vinted app.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 280" role="img" aria-label="Share photos to Supabase. Bot 1 researches the item, and Bot 2 writes the listing. The Mac publishes it on eBay and sends a push.">
   <title>One item, share to live</title>
   <style>
     :root {
@@ -74,31 +74,26 @@
     <text class="state" x="360" y="181">status researched</text>
 
     <rect class="card bot" x="512" y="44" width="142" height="168" rx="12"/>
-    <text class="k kb" x="526" y="67">BOT 2 + BOT 3</text>
+    <text class="k kb" x="526" y="67">BOT 2</text>
     <text class="t" x="526" y="94">Price + write</text>
-    <text class="s" x="526" y="116">eBay and Vinted</text>
-    <text class="s" x="526" y="132">in parallel</text>
+    <text class="s" x="526" y="116">eBay listing</text>
     <line class="rule" x1="526" y1="157" x2="640" y2="157"/>
     <text class="state" x="526" y="178">ebay_status ready</text>
-    <text class="state" x="526" y="194">vinted_status ready</text>
 
     <rect class="card mac" x="678" y="44" width="142" height="168" rx="12"/>
     <text class="k km" x="692" y="67">MAC</text>
     <text class="t" x="692" y="94">Act on ready rows</text>
     <text class="s" x="692" y="116">publish on eBay</text>
-    <text class="s" x="692" y="132">Save Vinted draft</text>
     <line class="rule" x1="692" y1="157" x2="806" y2="157"/>
     <text class="state" x="692" y="178">ebay_status live</text>
-    <text class="state" x="692" y="194">vinted_status drafted</text>
 
     <rect class="card phone" x="844" y="44" width="142" height="168" rx="12"/>
     <text class="k kp" x="858" y="67">YOU</text>
-    <text class="t" x="858" y="94">Publish Vinted</text>
-    <text class="s" x="858" y="116">open Drafts</text>
-    <text class="s" x="858" y="132">check the listing</text>
+    <text class="t" x="858" y="94">Get a push</text>
+    <text class="s" x="858" y="116">listing link</text>
+    <text class="s" x="858" y="132">and price</text>
     <line class="rule" x1="858" y1="157" x2="972" y2="157"/>
-    <text class="state" x="858" y="181">you tap Upload</text>
-    <text class="state" x="858" y="197">on Vinted</text>
+    <text class="state" x="858" y="181">ntfy notification</text>
   </g>
 
   <line class="ln ln-phone" x1="156" y1="128" x2="178" y2="128" marker-end="url(#arrow-phone)"/>
@@ -108,5 +103,5 @@
   <line class="ln ln-phone" x1="820" y1="128" x2="842" y2="128" marker-end="url(#arrow-phone)"/>
 
   <line class="rule" x1="14" y1="232" x2="986" y2="232"/>
-  <text class="footer" x="500" y="258" text-anchor="middle">every hop is a row change: triggers wake the next bot, the Mac polls ready rows every minute</text>
+  <text class="footer" x="500" y="258" text-anchor="middle">Row changes wake the bots. The Mac checks for ready listings every minute.</text>
 </svg>

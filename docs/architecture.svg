@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" role="img" aria-label="Where each part runs: your phone uploads a new item to Supabase, Supabase wakes five Grok Bots in Cursor, and a policy-checking Mac worker publishes to eBay, saves Vinted drafts, reads Vinted buyer email, serves a local dashboard, and pushes updates to the phone.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" role="img" aria-label="Your phone uploads photos to Supabase. Grok Bots prepare the eBay listing and answer buyers. The Mac checks policy before it calls eBay.">
   <title>Where each part runs</title>
   <style>
     :root {
@@ -69,19 +69,10 @@
   <text class="s" x="42" y="186">the anon key</text>
   <text class="m" x="42" y="204">insert only</text>
 
-  <rect class="card-phone" x="30" y="232" width="136" height="112" rx="10"/>
+  <rect class="card-phone" x="30" y="232" width="136" height="76" rx="10"/>
   <text class="t" x="42" y="254">ntfy app</text>
   <text class="s" x="42" y="274">live on eBay</text>
-  <text class="s" x="42" y="290">Vinted draft ready</text>
-  <text class="s" x="42" y="306">escalations</text>
-  <text class="s" x="42" y="322">reply suggestions</text>
-
-  <rect class="card-phone" x="30" y="360" width="136" height="112" rx="10"/>
-  <text class="t" x="42" y="382">Vinted app</text>
-  <text class="s" x="42" y="402">Drafts</text>
-  <text class="s" x="42" y="418">you tap Upload</text>
-  <text class="m" x="42" y="442">the only send</text>
-  <text class="m" x="42" y="458">on Vinted</text>
+  <text class="s" x="42" y="290">escalations</text>
 
   <rect class="zone-data" x="192" y="50" width="190" height="462" rx="14"/>
   <text class="k kd" x="206" y="75">SUPABASE</text>
@@ -94,7 +85,6 @@
   <text class="k kd" x="218" y="208">TABLES</text>
   <text class="m" x="218" y="232">grok_items</text>
   <text class="m" x="218" y="254">grok_inbox</text>
-  <text class="m" x="218" y="276">grok_vinted_messages</text>
 
   <rect class="card-data" x="206" y="318" width="162" height="112" rx="10"/>
   <text class="t" x="218" y="340">grok_hooks + pg_net</text>
@@ -115,27 +105,16 @@
   <text class="m" x="420" y="209" style="font-size:8.7px">waiting → pricing → ready</text>
 
   <rect class="card-bot" x="408" y="224" width="174" height="58" rx="9"/>
-  <text class="t" x="420" y="244">3 Vinted Poster</text>
-  <text class="s" x="420" y="260">Vinted price and listing</text>
-  <text class="m" x="420" y="275" style="font-size:8.7px">waiting → pricing → ready</text>
-
-  <rect class="card-bot" x="408" y="290" width="174" height="58" rx="9"/>
-  <text class="t" x="420" y="310">4 eBay Buyer</text>
-  <text class="s" x="420" y="326">questions and Best Offers</text>
-  <text class="m" x="420" y="341" style="font-size:8.7px">grok_inbox new → answered</text>
-
-  <rect class="card-bot" x="408" y="356" width="174" height="58" rx="9"/>
-  <text class="t" x="420" y="376">5 Vinted Reply</text>
-  <text class="s" x="420" y="392">reply suggestions</text>
-  <text class="m" x="420" y="407" style="font-size:8.7px">messages new → suggested</text>
+  <text class="t" x="420" y="244">4 eBay Buyer</text>
+  <text class="s" x="420" y="260">questions and Best Offers</text>
+  <text class="m" x="420" y="275" style="font-size:8.7px">grok_inbox new → answered</text>
 
   <rect class="card" x="598" y="92" width="68" height="58" rx="9"/>
   <text class="k kb" x="610" y="112">SEARCH</text>
   <text class="t" x="610" y="130">Tavily</text>
-  <text class="s" x="610" y="143">Bots 1-3</text>
+  <text class="s" x="610" y="143">Bots 1 and 2</text>
   <path class="ln ln-bot" d="M598 121 H588" marker-end="url(#arrow-bot)"/>
   <path class="ln ln-bot" d="M598 132 H590 V187 H584" marker-end="url(#arrow-bot)"/>
-  <path class="ln ln-bot" d="M598 140 H592 V253 H584" marker-end="url(#arrow-bot)"/>
 
   <rect class="card" x="408" y="430" width="258" height="52" rx="9"/>
   <text class="s" x="537" y="452" text-anchor="middle">webhook + 5-min schedule</text>
@@ -146,8 +125,7 @@
   <rect class="card-mac" x="706" y="92" width="264" height="88" rx="10"/>
   <text class="t" x="718" y="114">Worker</text>
   <text class="s" x="718" y="134">reads ready rows every 1 min</text>
-  <text class="s" x="718" y="150">holds eBay token, Vinted login</text>
-  <text class="s" x="718" y="166">and Gmail app password</text>
+  <text class="s" x="718" y="150">holds the eBay token</text>
 
   <rect class="card-mac" x="706" y="194" width="264" height="118" rx="10"/>
   <text class="t" x="718" y="216">policy.json gate</text>
@@ -163,26 +141,14 @@
   <text class="s" x="718" y="386">Best Offers</text>
 
   <rect class="card-mac" x="844" y="328" width="126" height="72" rx="10"/>
-  <text class="t" x="856" y="350">Worker Chrome</text>
-  <text class="s" x="856" y="366">Vinted draft</text>
-  <text class="s" x="856" y="381">Save draft</text>
-  <text class="s" x="856" y="396">never Upload</text>
-
-  <rect class="card-mac" x="706" y="414" width="126" height="78" rx="10"/>
-  <text class="t" x="718" y="436">Gmail read-only</text>
-  <text class="s" x="718" y="454">Vinted buyer emails</text>
-  <text class="m" x="718" y="470" style="font-size:8.5px">→ grok_vinted_</text>
-  <text class="m" x="718" y="483" style="font-size:8.5px">messages</text>
-
-  <rect class="card-mac" x="844" y="414" width="126" height="78" rx="10"/>
-  <text class="t" x="856" y="436">Dashboard</text>
-  <text class="m" x="856" y="458">127.0.0.1:4545</text>
+  <text class="t" x="856" y="350">Dashboard</text>
+  <text class="m" x="856" y="370">127.0.0.1:4545</text>
 
   <path class="ln ln-phone" d="M166 154 H204" marker-end="url(#arrow-phone)"/>
   <text class="label" x="185" y="144" text-anchor="middle">upload</text>
   <path class="ln ln-bot dash" d="M368 374 H386 V121 H406" marker-end="url(#arrow-bot)"/>
   <text class="label" x="404" y="360" text-anchor="middle" transform="rotate(-90 404 360)">wake</text>
-  <path class="ln ln-bot" d="M406 252 H370" marker-end="url(#arrow-bot)"/>
+  <path class="ln ln-bot" d="M406 187 H386 V252 H370" marker-end="url(#arrow-bot)"/>
   <text class="label" x="392" y="235" text-anchor="middle" transform="rotate(-90 392 235)">write</text>
   <path class="ln ln-mac dash" d="M368 286 H386 V504 H688 V136 H704" marker-end="url(#arrow-mac)"/>
   <text class="label" x="537" y="498" text-anchor="middle">poll ready rows every 1 min</text>
@@ -190,9 +156,5 @@
   <text class="k" x="20" y="546" fill="var(--muted)">EXTERNAL</text>
   <rect class="card" x="706" y="528" width="126" height="54" rx="10"/>
   <text class="t" x="769" y="560" text-anchor="middle">ebay.co.uk</text>
-  <rect class="card" x="844" y="528" width="126" height="54" rx="10"/>
-  <text class="t" x="907" y="560" text-anchor="middle">vinted.co.uk</text>
   <path class="ln ln-mac" d="M769 406 H698 V518 H769 V526" marker-end="url(#arrow-mac)"/>
-  <path class="ln ln-mac" d="M907 406 H978 V518 H907 V526" marker-end="url(#arrow-mac)"/>
-  <path class="ln ln-mac dash" d="M844 555 H838 V453 H834" marker-end="url(#arrow-mac)"/>
 </svg>

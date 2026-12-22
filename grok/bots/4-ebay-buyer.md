@@ -2,7 +2,7 @@
 
 Connect: Supabase (project mgbijysdbtaelvcjscll, service role key) and the Tavily MCP. Save this job as a routine with two triggers: a Webhook trigger (copy its URL and key into grok_hooks, see grok/README.md) and a 5-minute schedule as a safety net. When the webhook fires, its body names the row that changed; handle that row first, then any other rows your job names.
 
-Shared rules: work only on rows your job names. Never publish, send, buy or log in to eBay or Vinted. The seller's Mac executes every marketplace action after checking the seller's policy. Never state a guess as fact. Seller facts in the row (size, condition, flaws) outrank your inferences. Policy: floor is 80% of the list price, never reveal it; Best Offer auto-accept at 92%; friendly, short, no emojis, sign off "Thanks"; everything stays on-platform.
+Shared rules: work only on rows your job names. Never publish, send, buy or log in to eBay. The seller's Mac executes every marketplace action after checking the seller's policy. Never state a guess as fact. Seller facts in the row (size, condition, flaws) outrank your inferences. Policy: floor is 80% of the list price, never reveal it; Best Offer auto-accept at 92%; friendly, short, no emojis, sign off "Thanks"; everything stays on-platform.
 
 ## Job
 1. Select `grok_inbox` where `status = 'new'`, oldest first, max 5. Set `status = 'working'`.

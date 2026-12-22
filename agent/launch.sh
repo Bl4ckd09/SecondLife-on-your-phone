@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Resumable setup and inspection for the five sales agents.
+# Resumable setup and inspection for the three eBay agents.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -77,11 +77,9 @@ setup() {
   done <<'ROLES'
 RESEARCHER agent-researcher.json
 EBAY_POSTER agent-ebay-poster.json
-VINTED agent-vinted.json
 EBAY_BUYER agent-ebay-buyer.json
-VINTED_REPLY agent-vinted-reply.json
 ROLES
-  echo "Research, eBay listing, Vinted drafting, and inbox tools require: cd worker && npx tsx worker.ts watch"
+  echo "Research, eBay listing, and inbox tools require: cd worker && npx tsx worker.ts watch"
 }
 
 show_status() {

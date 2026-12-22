@@ -1,32 +1,28 @@
 # SecondLife on your phone
 
-Take photos of a secondhand item and share them from your iPhone. SecondLife identifies the item, prices it from live ebay.co.uk listings, publishes it on eBay, saves a Vinted draft, and answers buyers within your rules.
-
-This is a fresh build next to [SecondLife](https://github.com/Bl4ckd09/SecondLife), which stays Vinted only. eBay has official seller APIs, so here the agents publish and negotiate on their own. Vinted has no seller API and its terms forbid automation, so Vinted gets drafts and suggested replies only.
+Take photos of a secondhand item and share them from your iPhone. SecondLife identifies the item and uses live ebay.co.uk listings to set its price. It publishes the listing and answers buyers within your rules.
 
 ## How it works
 
-One Shortcut, five Grok Bots, and one Mac that holds every login and enforces the rules.
+One Shortcut, three Grok Bots and a Mac that holds the eBay credentials.
 
 ### Where each part runs
 
 ![Where each part runs](docs/architecture.svg)
 
-The bots write rows in Supabase, while the Mac checks `policy.json` before it calls eBay or opens Chrome.
+The bots write rows in Supabase. The Mac checks `policy.json` before it calls eBay.
 
 | Step | Who does it | What the Mac does |
 |---|---|---|
 | Identify the item, find the RRP | Bot 1 + Tavily | nothing |
 | Price from ebay.co.uk listings, write the eBay listing | Bot 2 + Tavily | publishes through the eBay API |
-| Price and write the Vinted listing | Bot 3 + Tavily | saves a Vinted draft in Chrome |
 | Answer eBay questions and Best Offers | Bot 4 | sends the reply or offer through the eBay API |
-| Suggest replies to Vinted buyers | Bot 5 | reads the Vinted email, pushes the suggestion to your phone |
 
 ### One item, share to live
 
 ![One item, share to live](docs/item-flow.svg)
 
-Supabase row changes move one item through research and parallel listing preparation to the Mac and your final Vinted upload.
+Supabase row changes hand the item from the researcher to the eBay poster. The Mac picks up the finished listing.
 
 ### A Best Offer, end to end
 
@@ -63,12 +59,9 @@ You need an eBay developer keyset, an Anthropic API key, Node 22 and `python3`. 
    INTAKE_SECRET=...        # openssl rand -hex 24
    NTFY_TOPIC=...           # secondlife-ebay-<random>
    TAVILY_API_KEY=...
-   VINTED_EMAIL=...
-   VINTED_EMAIL_APP_PASSWORD=...
-   VINTED_MAIL_MINUTES=5
    ```
 
-   `TAVILY_API_KEY` enables researcher web search. The Vinted Gmail values are optional; use a Google app password, not the account password.
+   `TAVILY_API_KEY` enables researcher web search.
 
 2. Worker and eBay account:
 
@@ -77,10 +70,9 @@ You need an eBay developer keyset, an Anthropic API key, Node 22 and `python3`. 
    npx tsx worker.ts login     # sign in as the seller (a sandbox test user on sandbox), paste the redirect URL back
    npx tsx worker.ts setup     # business policies + inventory location, saved to agent/.ebay-setup.json
    npx tsx worker.ts check     # one comps search and one user-token refresh
-   npx tsx worker.ts vinted-mail # read-only preview of matching Gmail notifications; starts no agents
    ```
 
-3. Agents: `cd agent && ./launch.sh setup` creates the environment, the `ebay-items` memory store and both agents.
+3. Run `cd agent && ./launch.sh setup` to create the environment, the `ebay-items` memory store and the three Claude agents.
 
 4. Phone: follow [docs/iphone-shortcut.md](docs/iphone-shortcut.md).
 
@@ -90,9 +82,7 @@ You need an eBay developer keyset, an Anthropic API key, Node 22 and `python3`. 
    cd agent/worker && caffeinate -i npx tsx worker.ts watch
    ```
 
-It listens on port 4747, so it can run next to the Vinted worker on 4646.
-
-With the Vinted Gmail values set, `watch` checks matching notifications every five minutes, generates reply suggestions sequentially and pushes them through ntfy. It never sends to Vinted or marks mail read.
+The worker listens on port 4747.
 
 ## Policy
 
