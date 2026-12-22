@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: agent/worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: agent/worker/package-lock.json
+      # npm ci installs exactly what package-lock.json pins and fails if
+      # the lockfile is out of sync, which makes Dependabot bumps verifiable.
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      # lib.ts throws at import time without ANTHROPIC_API_KEY; the tests
+      # make no API calls, so a dummy value is enough and no secret is needed.
+      - name: Run tests
+        run: npm test
+        env:
+          ANTHROPIC_API_KEY: ci-dummy-not-a-real-key
