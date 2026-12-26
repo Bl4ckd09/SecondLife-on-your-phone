@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "tsx policy.test.ts && tsx grok.test.ts",
+    "test": "tsx policy.test.ts && tsx grok.test.ts && tsx inbox.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

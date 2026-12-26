@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFil
 import { basename, join } from "node:path";
 import { RUNS, env, notify } from "./lib.ts";
 import { acceptLineGbp, floorGbp } from "./policy.ts";
-import { delivered, runResearchTool, runSellerTool } from "./tools.ts";
+import { runResearchTool, runSellerTool } from "./tools.ts";
 
 type JsonObject = Record<string, unknown>;
 type GrokRow = JsonObject & { id: string; photo_paths?: unknown; dossier?: unknown; ebay?: unknown; result?: unknown };
@@ -257,7 +257,6 @@ async function pullGrokInbox(inbox: JsonObject) {
       if (!item.startsWith("grok-")) continue;
       const ebayRef = text(kind === "question" ? entry.message_id : entry.offer_id, 120);
       if (!ebayRef) continue;
-      delivered.delete(ebayRef);
       await insertInboxRow({
         kind,
         ebay_ref: ebayRef,

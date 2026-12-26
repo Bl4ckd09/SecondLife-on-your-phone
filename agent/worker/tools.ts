@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { z } from "zod/v4";
 import { ebayEnvironment, rest, trading, uploadPicture, xmlEscape } from "./ebay.ts";
+import { held, sendOnce } from "./inbox-outcomes.ts";
 import { AGENT_DIR, RUNS } from "./lib.ts";
 import { checkOffer, checkPublish, checkReplyText, floorGbp } from "./policy.ts";
 
@@ -50,7 +51,6 @@ type OfferContext = { listingId: string; itemId: string; amount: number };
 
 const inboxMessages = new Map<string, MessageContext>();
 const inboxOffers = new Map<string, OfferContext>();
-export const delivered = new Set<string>();
 
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -282,7 +282,8 @@ async function publishListing(raw: unknown) {
 
 function seenIds(): Set<string> {
   if (!existsSync(SEEN_FILE)) return new Set();
-  try { return new Set(z.array(z.string()).parse(JSON.parse(readFileSync(SEEN_FILE, "utf8")))); } catch { return new Set(); }
+  // Historical cache is read-only. Do not treat a malformed cache as permission to resend.
+  return new Set(z.array(z.string()).parse(JSON.parse(readFileSync(SEEN_FILE, "utf8"))));
 }
 
 async function getInbox() {
@@ -295,8 +296,9 @@ async function getInbox() {
     `<DetailLevel>ReturnHeaders</DetailLevel><FolderID>0</FolderID><StartTime>${start.toISOString()}</StartTime><EndTime>${end.toISOString()}</EndTime>` +
     "<Pagination><EntriesPerPage>100</EntriesPerPage><PageNumber>1</PageNumber></Pagination>");
   const messageHeaders = array(record(headers.Messages).Message).map(record).filter((message) => {
+    const id = text(message.MessageID, 120);
     const unread = message.Read !== true && text(message.Read, 10).toLowerCase() !== "true";
-    return unread && text(message.MessageType, 80) === "AskSellerQuestion" && !seen.has(text(message.MessageID, 120));
+    return unread && text(message.MessageType, 80) === "AskSellerQuestion" && !!id && !seen.has(id) && !held("question", id);
   });
   const ids = messageHeaders.map((message) => text(message.MessageID, 120)).filter(Boolean);
   const details = ids.length ? await trading("GetMyMessages",
@@ -315,7 +317,6 @@ async function getInbox() {
     const sender = record(detail.Sender);
     const buyer = text(sender.UserID ?? detail.Sender, 100);
     inboxMessages.set(id, { listingId, itemId: state.item, buyer });
-    delivered.add(id);
     questions.push({
       message_id: id,
       listing_id: listingId,
@@ -336,11 +337,10 @@ async function getInbox() {
     for (const raw of array(record(response.BestOfferArray).BestOffer)) {
       const offer = record(raw);
       const id = text(offer.BestOfferID, 120);
-      if (!id || seen.has(id)) continue;
+      if (!id || seen.has(id) || held("offer", id)) continue;
       const buyer = record(offer.Buyer);
       const offered = amount(offer.Price);
       inboxOffers.set(id, { listingId: state.listingId!, itemId: state.item, amount: offered });
-      delivered.add(id);
       offers.push({
         offer_id: id,
         listing_id: state.listingId,
@@ -363,10 +363,15 @@ async function replyToQuestion(raw: unknown) {
   if (reason) throw new Error(`policy: ${reason}`);
   const context = inboxMessages.get(input.message_id);
   if (!context) throw new Error(`not_found: message ${input.message_id} was not returned by get_inbox`);
-  await trading("AddMemberMessageRTQ",
+  await sendOnce("question", input.message_id, context.listingId,
     `<ItemID>${xmlEscape(context.listingId)}</ItemID><MemberMessage><Body>${xmlEscape(input.text)}</Body>` +
     `<ParentMessageID>${xmlEscape(input.message_id)}</ParentMessageID><RecipientID>${xmlEscape(context.buyer)}</RecipientID></MemberMessage>`);
-  await trading("ReviseMyMessages", `<MessageIDs><MessageID>${xmlEscape(input.message_id)}</MessageID></MessageIDs><Read>true</Read>`);
+  // Read status is secondary. Never re-send a confirmed reply to repair it.
+  try {
+    await trading("ReviseMyMessages", `<MessageIDs><MessageID>${xmlEscape(input.message_id)}</MessageID></MessageIDs><Read>true</Read>`);
+  } catch {
+    return { replied: true, message_id: input.message_id, read_sync_pending: true };
+  }
   return { replied: true, message_id: input.message_id };
 }
 
@@ -387,7 +392,7 @@ async function respondToOffer(raw: unknown) {
   const action = { accept: "Accept", decline: "Decline", counter: "Counter" }[input.decision];
   const counter = input.decision === "counter" ? `<CounterOfferPrice currencyID="GBP">${input.counter_gbp!.toFixed(2)}</CounterOfferPrice>` : "";
   const response = input.text ? `<SellerResponse>${xmlEscape(input.text)}</SellerResponse>` : "";
-  await trading("RespondToBestOffer",
+  await sendOnce("offer", input.offer_id, input.listing_id,
     `<Action>${action}</Action><BestOfferID>${xmlEscape(input.offer_id)}</BestOfferID><ItemID>${xmlEscape(input.listing_id)}</ItemID>${counter}${response}`);
   return { responded: true, offer_id: input.offer_id, decision: input.decision };
 }
