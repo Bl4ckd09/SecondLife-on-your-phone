@@ -84,6 +84,20 @@ You need an eBay developer keyset, an Anthropic API key, Node 22 and `python3`. 
 
 The worker listens on port 4747.
 
+## Reviewing uncertain inbox actions
+
+Keep all pollers for one seller on the same local run directory. The worker
+records each reply or offer under `agent/runs/inbox-outcomes/<environment>/`.
+It records `sent` after eBay confirms the action. A timeout or interrupted send
+leaves a `needs_review` file that blocks another send across restarts.
+
+Stop all pollers before reconciling an action. Use the listing and message or
+offer IDs in the logged file to check eBay. If eBay confirms delivery or the
+result remains unclear, leave the file in place. Only after confirming the
+action never happened, move its file to a separate archive and restart the
+worker. Files ending in `.rejected-<uuid>` already allow retries. The worker
+still honors the old `ebay-seen.json` cache.
+
 ## Policy
 
 `agent/policy.md` is what the agent reads. `agent/policy.json` holds the numbers the worker enforces. Change both together.

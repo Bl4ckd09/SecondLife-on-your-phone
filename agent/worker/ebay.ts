@@ -135,14 +135,20 @@ function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
+export class TradingRejected extends Error {}
+
 function tradingResult(callName: string, xml: string): Record<string, unknown> {
   const parsed: unknown = parser.parse(xml);
   const root = record(parsed);
-  const result = record(root[`${callName}Response`] ?? root);
+  const response = root[`${callName}Response`];
+  if ((callName === "AddMemberMessageRTQ" || callName === "RespondToBestOffer") && !response) {
+    throw new Error("ebay: unexpected inbox response");
+  }
+  const result = record(response ?? root);
   if (result.Ack === "Failure") {
     const errors = Array.isArray(result.Errors) ? result.Errors : [result.Errors];
     const detail = errors.map(record).map((error) => error.LongMessage ?? error.ShortMessage).filter(Boolean).join("; ");
-    throw new Error(`ebay: ${detail || "Trading API failure"}`);
+    throw new TradingRejected(`ebay: ${detail || "Trading API failure"}`);
   }
   return result;
 }

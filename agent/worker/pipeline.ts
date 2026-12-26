@@ -7,11 +7,10 @@ import { Readable } from "node:stream";
 import { z } from "zod/v4";
 import { pollGrokItems, syncGrokInbox } from "./grok.ts";
 import { RUNS, api, deleteFile, env, fetchOutputs, fillTemplate, notify, sleep, startSession, uploadFile } from "./lib.ts";
-import { delivered, runResearchTool, runSellerTool } from "./tools.ts";
+import { runResearchTool, runSellerTool } from "./tools.ts";
 import { tavilySearch } from "./tavily.ts";
 
 const INTAKE = join(RUNS, "intake");
-const SEEN_FILE = join(RUNS, "ebay-seen.json");
 const PORT = Number(process.env.INTAKE_PORT ?? 4747);
 const MAX_PHOTOS = 8;
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
@@ -57,12 +56,6 @@ function claudeInbox(value: unknown): Record<string, unknown> {
   const inbox = record(value);
   const questions = array(inbox.questions).map(record);
   const offers = array(inbox.offers).map(record);
-  for (const question of questions.filter((entry) => String(entry.item_id ?? "").startsWith("grok-"))) {
-    delivered.delete(String(question.message_id ?? ""));
-  }
-  for (const offer of offers.filter((entry) => String(entry.item_id ?? "").startsWith("grok-"))) {
-    delivered.delete(String(offer.offer_id ?? ""));
-  }
   return {
     ...inbox,
     questions: questions.filter((entry) => !String(entry.item_id ?? "").startsWith("grok-")),
@@ -339,18 +332,7 @@ async function step(item: string) {
   }
 }
 
-function persistDelivered() {
-  mkdirSync(RUNS, { recursive: true });
-  let seen: string[] = [];
-  if (existsSync(SEEN_FILE)) {
-    try { seen = z.array(z.string()).parse(JSON.parse(readFileSync(SEEN_FILE, "utf8"))); } catch { /* replace invalid local cache */ }
-  }
-  writeFileSync(SEEN_FILE, JSON.stringify([...new Set([...seen, ...delivered])].sort(), null, 2));
-  delivered.clear();
-}
-
 async function finishInbox(session: string) {
-  persistDelivered();
   await fetchOutputs(session);
   await notifyRequests(session, "inbox");
 }
@@ -457,11 +439,13 @@ export async function runInboxOnce() {
   }
   for (;;) {
     const result = await settled(session, { kind: "inbox" });
-    if (result) break;
+    if (result) {
+      await finishInbox(session);
+      console.log(`Inbox session ${result.status}: ${session}`);
+      return;
+    }
     await sleep(5000);
   }
-  await finishInbox(session);
-  console.log(`Inbox session complete: ${session}`);
 }
 
 export async function watch() {
